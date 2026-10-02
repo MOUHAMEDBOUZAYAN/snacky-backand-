@@ -1,0 +1,317 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+  LIVREUR
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderType {
+  PICKUP
+  DINE_IN
+  DELIVERY
+}
+
+enum PaymentMethod {
+  CASH
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id                 String        @id @default(uuid()) @db.Uuid
+  phone              String?       @unique
+  email              String        @unique
+  /** Google subject (`sub`) when signed in with Google. */
+  googleId           String?       @unique @map("google_id")
+  passwordHash       String        @map("password_hash")
+  fullName           String        @map("full_name")
+  role               UserRole      @default(CUSTOMER)
+  isBlocked          Boolean       @default(false) @map("is_blocked")
+  /** Commission % for LIVREUR only (e.g. 20 = 20%). Null for other roles. */
+  commissionPercent  Decimal?      @map("commission_percent") @db.Decimal(5, 2)
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+  orders             Order[]       @relation("CustomerOrders")
+  assignedDeliveries Order[]       @relation("DriverOrders")
+  reservations       Reservation[]
+  orderRatings       OrderRating[] @relation("CustomerRatings")
+  driverRatings      OrderRating[] @relation("DriverRatings")
+  pushTokens         PushToken[]
+  driverPayouts      DriverPayout[]
+
+  @@index([isBlocked])
+  @@index([role])
+  @@map("users")
+}
+
+model DriverPayout {
+  id          String   @id @default(cuid())
+  driverId    String   @map("driver_id") @db.Uuid
+  driver      User     @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  amount      Decimal  @db.Decimal(10, 2)
+  paidAt      DateTime @map("paid_at")
+  ordersCount Int      @map("orders_count")
+  /** Order ids settled in this payout. */
+  orderIds    String[] @default([]) @map("order_ids")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([driverId, paidAt])
+  @@map("driver_payouts")
+}
+
+model PushToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("push_tokens")
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String
+  slug      String     @unique
+  sortOrder Int        @default(0) @map("sort_order")
+  isActive  Boolean    @default(true) @map("is_active")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  menuItems MenuItem[]
+  sizes     Size[]
+  sauces    Sauce[]
+  extras    Extra[]
+
+  @@index([isActive, sortOrder])
+  @@map("categories")
+}
+
+model MenuItem {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  price       Decimal     @db.Decimal(10, 2)
+  imageUrl    String?     @map("image_url")
+  isAvailable Boolean     @default(true) @map("is_available")
+  categoryId  String      @map("category_id")
+  category    Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  orderItems  OrderItem[]
+
+  @@index([categoryId])
+  @@index([isAvailable])
+  @@map("menu_items")
+}
+
+model Size {
+  id         String      @id @default(cuid())
+  categoryId String      @map("category_id")
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  priceDelta Decimal     @default(0) @map("price_delta") @db.Decimal(10, 2)
+  sortOrder  Int         @default(0) @map("sort_order")
+  isActive   Boolean     @default(true) @map("is_active")
+  createdAt  DateTime    @default(now()) @map("created_at")
+  updatedAt  DateTime    @updatedAt @map("updated_at")
+  orderItems OrderItem[]
+
+  @@index([categoryId])
+  @@index([categoryId, isActive, sortOrder])
+  @@map("sizes")
+}
+
+model Sauce {
+  id         String      @id @default(cuid())
+  categoryId String      @map("category_id")
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  priceDelta Decimal     @default(0) @map("price_delta") @db.Decimal(10, 2)
+  sortOrder  Int         @default(0) @map("sort_order")
+  isActive   Boolean     @default(true) @map("is_active")
+  createdAt  DateTime    @default(now()) @map("created_at")
+  updatedAt  DateTime    @updatedAt @map("updated_at")
+  orderItems OrderItem[]
+  orderItemSauces OrderItemSauce[]
+
+  @@index([categoryId])
+  @@index([categoryId, isActive, sortOrder])
+  @@map("sauces")
+}
+
+model Extra {
+  id              String           @id @default(cuid())
+  categoryId      String           @map("category_id")
+  category        Category         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name            String
+  priceDelta      Decimal          @default(0) @map("price_delta") @db.Decimal(10, 2)
+  sortOrder       Int              @default(0) @map("sort_order")
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  orderItemExtras OrderItemExtra[]
+
+  @@index([categoryId])
+  @@index([categoryId, isActive, sortOrder])
+  @@map("extras")
+}
+
+model Order {
+  id                      String        @id @default(cuid())
+  userId                  String?       @map("user_id") @db.Uuid
+  user                    User?         @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
+  status                  OrderStatus   @default(PENDING)
+  type                    OrderType
+  paymentMethod           PaymentMethod @default(CASH) @map("payment_method")
+  /** Place label for DELIVERY (from client deliveryPlace). */
+  deliveryAddress         String?       @map("delivery_address")
+  deliveryAddressDetail   String?       @map("delivery_address_detail")
+  // TODO: drop deliveryLatitude / deliveryLongitude / deliveryDistanceKm — unused (place-name delivery).
+  deliveryLatitude        Decimal?      @map("delivery_latitude") @db.Decimal(10, 7)
+  deliveryLongitude       Decimal?      @map("delivery_longitude") @db.Decimal(10, 7)
+  deliveryDistanceKm      Decimal?      @map("delivery_distance_km") @db.Decimal(8, 3)
+  deliveryFee             Decimal       @default(0) @map("delivery_fee") @db.Decimal(10, 2) // TODO: drop — always 0 (delivery free for customer).
+  assignedDriverId        String?       @map("assigned_driver_id") @db.Uuid
+  assignedDriver          User?         @relation("DriverOrders", fields: [assignedDriverId], references: [id], onDelete: SetNull)
+  /** Snapshot of commission amount when the driver accepts (total * percent/100). */
+  driverCommissionAmount  Decimal?      @map("driver_commission_amount") @db.Decimal(10, 2)
+  driverPaidOut           Boolean       @default(false) @map("driver_paid_out")
+  driverPaidOutAt         DateTime?     @map("driver_paid_out_at")
+  /** Customer requested delivery time. */
+  scheduledFor            DateTime?     @map("scheduled_for")
+  /** When a driver accepted the delivery (accept-delivery). */
+  acceptedAt              DateTime?     @map("accepted_at")
+  /** When the delivery was marked COMPLETED. */
+  deliveredAt             DateTime?     @map("delivered_at")
+  /** deliveredAt − acceptedAt in seconds (set on COMPLETED). */
+  deliveryDurationSeconds Int?          @map("delivery_duration_seconds")
+  note                    String?
+  total                   Decimal       @db.Decimal(10, 2)
+  createdAt               DateTime      @default(now()) @map("created_at")
+  updatedAt               DateTime      @updatedAt @map("updated_at")
+  items                   OrderItem[]
+  rating                  OrderRating?
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([assignedDriverId])
+  @@index([type, status, assignedDriverId])
+  @@index([assignedDriverId, status, driverPaidOut])
+  @@map("orders")
+}
+
+model OrderRating {
+  id             String   @id @default(cuid())
+  orderId        String   @unique @map("order_id")
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId         String   @map("user_id") @db.Uuid
+  user           User     @relation("CustomerRatings", fields: [userId], references: [id], onDelete: Cascade)
+  serviceRating  Int      @map("service_rating")
+  serviceComment String?  @map("service_comment")
+  driverRating   Int?     @map("driver_rating")
+  driverComment  String?  @map("driver_comment")
+  driverId       String?  @map("driver_id") @db.Uuid
+  driver         User?    @relation("DriverRatings", fields: [driverId], references: [id], onDelete: SetNull)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([driverId])
+  @@index([createdAt])
+  @@index([driverId, createdAt])
+  @@map("order_ratings")
+}
+
+model OrderItem {
+  id              String           @id @default(cuid())
+  orderId         String           @map("order_id")
+  menuItemId      String           @map("menu_item_id")
+  quantity        Int
+  unitPrice       Decimal          @map("unit_price") @db.Decimal(10, 2)
+  sizeId          String?          @map("size_id")
+  sizeName        String?          @map("size_name")
+  sizePriceDelta  Decimal?         @map("size_price_delta") @db.Decimal(10, 2)
+  sauceId         String?          @map("sauce_id")
+  sauceName       String?          @map("sauce_name")
+  saucePriceDelta Decimal?         @map("sauce_price_delta") @db.Decimal(10, 2)
+  order           Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem        MenuItem         @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  size            Size?            @relation(fields: [sizeId], references: [id], onDelete: SetNull)
+  sauce           Sauce?           @relation(fields: [sauceId], references: [id], onDelete: SetNull)
+  extras          OrderItemExtra[]
+  sauces          OrderItemSauce[]
+
+  @@index([orderId])
+  @@index([menuItemId])
+  @@index([sizeId])
+  @@index([sauceId])
+  @@map("order_items")
+}
+
+model OrderItemExtra {
+  id          String    @id @default(cuid())
+  orderItemId String    @map("order_item_id")
+  extraId     String?   @map("extra_id")
+  name        String
+  priceDelta  Decimal   @map("price_delta") @db.Decimal(10, 2)
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  extra       Extra?    @relation(fields: [extraId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+  @@index([extraId])
+  @@map("order_item_extras")
+}
+
+model OrderItemSauce {
+  id          String    @id @default(cuid())
+  orderItemId String    @map("order_item_id")
+  sauceId     String?   @map("sauce_id")
+  name        String
+  priceDelta  Decimal   @map("price_delta") @db.Decimal(10, 2)
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  sauce       Sauce?    @relation(fields: [sauceId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+  @@index([sauceId])
+  @@map("order_item_sauces")
+}
+
+model Reservation {
+  id        String            @id @default(cuid())
+  userId    String?           @map("user_id") @db.Uuid
+  user      User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  dateTime  DateTime          @map("date_time")
+  partySize Int               @map("party_size")
+  status    ReservationStatus @default(PENDING)
+  note      String?
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([dateTime])
+  @@index([status])
+  @@map("reservations")
+}
