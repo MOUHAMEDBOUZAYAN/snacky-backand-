@@ -31,6 +31,7 @@ export const createMenuItemSchema = z.object({
   price: moneySchema,
   imageUrl: z.string().url().optional().nullable(),
   isAvailable: z.boolean().default(true),
+  requiresSauce: z.boolean().default(false),
   categoryId: z.string().min(1),
 });
 
@@ -79,7 +80,7 @@ export const categoryOptionsQuerySchema = z.object({
 /** Public option shape — always includes `id` for the app to reference selections. */
 export const optionResponseSchema = z.object({
   id: z.string(),
-  categoryId: z.string(),
+  categoryId: z.string().nullable(),
   name: z.string(),
   priceDelta: z.number(),
   sortOrder: z.number().int(),

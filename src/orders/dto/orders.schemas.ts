@@ -222,6 +222,8 @@ export const paginatedRatingsResponseSchema = z.object({
 
 export const orderResponseSchema = z.object({
   id: z.string(),
+  /** Friendly sequential display number (1, 2, 3, …). */
+  orderNumber: z.number().int(),
   userId: z.string().uuid().nullable(),
   status: orderStatusSchema,
   type: orderTypeSchema,
@@ -262,6 +264,8 @@ export const orderResponseSchema = z.object({
 
 export const availableDeliveryResponseSchema = z.object({
   id: z.string(),
+  /** Friendly sequential display number (1, 2, 3, …). */
+  orderNumber: z.number().int(),
   status: orderStatusSchema,
   type: orderTypeSchema,
   /** Place label for the driver UI. */

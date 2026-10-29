@@ -245,6 +245,7 @@ export class OrdersService {
 
     const base: OrderResponse = {
       id: order.id,
+      orderNumber: order.orderNumber,
       userId: order.userId,
       status: order.status,
       type: order.type,
@@ -321,6 +322,7 @@ export class OrdersService {
   ): AvailableDeliveryResponse {
     return {
       id: order.id,
+      orderNumber: order.orderNumber,
       status: order.status,
       type: order.type,
       deliveryAddress: order.deliveryAddress,
@@ -456,32 +458,23 @@ export class OrdersService {
       let sauceId: string | null = null;
       let sauceName: string | null = null;
       let saucePriceDelta: Prisma.Decimal | null = null;
-      const lineSauceIds = resolveSauceIds(line);
       const lineSauces: PreparedLine['sauces'] = [];
 
-      for (const sauceIdCandidate of lineSauceIds) {
-        const sauce = saucesById.get(sauceIdCandidate);
-        if (
-          !sauce ||
-          !sauce.isActive ||
-          sauce.categoryId !== menuItem.categoryId
-        ) {
-          throw new BadRequestException(
-            `Sauce "${sauceIdCandidate}" is invalid for menu item "${menuItem.name}"`,
-          );
+      if (menuItem.requiresSauce) {
+        const chosenId = line.sauceId?.trim() || '';
+        const sauce = chosenId ? saucesById.get(chosenId) : undefined;
+        if (!sauce || !sauce.isActive) {
+          throw new BadRequestException('Veuillez choisir une sauce');
         }
+        sauceId = sauce.id;
+        sauceName = sauce.name;
+        saucePriceDelta = sauce.priceDelta;
         lineSauces.push({
           sauceId: sauce.id,
           name: sauce.name,
           priceDelta: sauce.priceDelta,
         });
         unitPrice = unitPrice.add(sauce.priceDelta);
-      }
-
-      if (lineSauces.length > 0) {
-        sauceId = lineSauces[0].sauceId;
-        sauceName = lineSauces[0].name;
-        saucePriceDelta = lineSauces[0].priceDelta;
       }
 
       const uniqueExtraIds = [...new Set(line.extraIds ?? [])];

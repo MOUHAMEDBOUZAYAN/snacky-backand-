@@ -116,6 +116,8 @@ model MenuItem {
   price       Decimal     @db.Decimal(10, 2)
   imageUrl    String?     @map("image_url")
   isAvailable Boolean     @default(true) @map("is_available")
+  /** When true, checkout must include an active sauceId. */
+  requiresSauce Boolean   @default(false) @map("requires_sauce")
   categoryId  String      @map("category_id")
   category    Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   createdAt   DateTime    @default(now()) @map("created_at")
@@ -146,8 +148,9 @@ model Size {
 
 model Sauce {
   id         String      @id @default(cuid())
-  categoryId String      @map("category_id")
-  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  /** Null for the global sauce catalog (/sauces). Set for legacy category options. */
+  categoryId String?     @map("category_id")
+  category   Category?   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   name       String
   priceDelta Decimal     @default(0) @map("price_delta") @db.Decimal(10, 2)
   sortOrder  Int         @default(0) @map("sort_order")
@@ -158,6 +161,7 @@ model Sauce {
   orderItemSauces OrderItemSauce[]
 
   @@index([categoryId])
+  @@index([isActive, sortOrder])
   @@index([categoryId, isActive, sortOrder])
   @@map("sauces")
 }
@@ -181,6 +185,8 @@ model Extra {
 
 model Order {
   id                      String        @id @default(cuid())
+  /** Friendly sequential display number (1, 2, 3, …). Not the primary key. */
+  orderNumber             Int           @unique @default(autoincrement()) @map("order_number")
   userId                  String?       @map("user_id") @db.Uuid
   user                    User?         @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
   status                  OrderStatus   @default(PENDING)

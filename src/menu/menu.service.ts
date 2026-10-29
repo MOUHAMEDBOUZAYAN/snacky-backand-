@@ -22,6 +22,7 @@ type MenuItemRecord = {
   price: Prisma.Decimal;
   imageUrl: string | null;
   isAvailable: boolean;
+  requiresSauce: boolean;
   categoryId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -36,7 +37,7 @@ type MenuItemRecord = {
 
 type OptionRecord = {
   id: string;
-  categoryId: string;
+  categoryId: string | null;
   name: string;
   priceDelta: Prisma.Decimal;
   sortOrder: number;
@@ -47,7 +48,7 @@ type OptionRecord = {
 
 type SerializedOption = {
   id: string;
-  categoryId: string;
+  categoryId: string | null;
   name: string;
   priceDelta: number;
   sortOrder: number;
@@ -87,6 +88,7 @@ export class MenuService {
       price: item.price.toNumber(),
       imageUrl: item.imageUrl,
       isAvailable: item.isAvailable,
+      requiresSauce: item.requiresSauce,
       categoryId: item.categoryId,
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
@@ -225,6 +227,7 @@ export class MenuService {
         price: new Prisma.Decimal(dto.price),
         imageUrl: dto.imageUrl ?? null,
         isAvailable: dto.isAvailable,
+        requiresSauce: dto.requiresSauce,
         categoryId: dto.categoryId,
       },
       include: {
@@ -263,6 +266,9 @@ export class MenuService {
         ...(dto.imageUrl !== undefined ? { imageUrl: dto.imageUrl } : {}),
         ...(dto.isAvailable !== undefined
           ? { isAvailable: dto.isAvailable }
+          : {}),
+        ...(dto.requiresSauce !== undefined
+          ? { requiresSauce: dto.requiresSauce }
           : {}),
         ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId } : {}),
       },

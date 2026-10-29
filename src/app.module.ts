@@ -9,6 +9,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { MenuModule } from './menu/menu.module';
+import { SaucesModule } from './sauces/sauces.module';
 import { OrdersModule } from './orders/orders.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { UsersModule } from './users/users.module';
@@ -26,6 +27,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     HealthModule,
     AuthModule,
     MenuModule,
+    SaucesModule,
     OrdersModule,
     ReservationsModule,
     UsersModule,

@@ -28,6 +28,7 @@ async function bootstrap() {
     .addTag('health')
     .addTag('auth')
     .addTag('menu')
+    .addTag('sauces')
     .addTag('orders')
     .addTag('ratings')
     .addTag('notifications')
