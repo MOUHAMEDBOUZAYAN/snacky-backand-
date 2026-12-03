@@ -1,0 +1,5 @@
+-- AlterEnum
+ALTER TYPE "UserRole" ADD VALUE IF NOT EXISTS 'CUISINIER';
+
+-- AlterTable
+ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "ticket_printed" BOOLEAN NOT NULL DEFAULT false;

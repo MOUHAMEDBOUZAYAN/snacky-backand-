@@ -248,6 +248,10 @@ export const orderResponseSchema = z.object({
   deliveredAt: z.string().datetime().nullable(),
   deliveryDurationSeconds: z.number().int().nullable(),
   note: z.string().nullable(),
+  /** Kitchen ticket already auto-printed. */
+  ticketPrinted: z.boolean(),
+  /** Transient: only on PATCH /orders/:id/status — true once, when ticketPrinted flipped. */
+  printTicketNow: z.boolean().optional(),
   total: z.number(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),

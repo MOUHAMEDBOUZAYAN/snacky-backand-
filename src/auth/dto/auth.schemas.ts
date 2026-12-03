@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
 
-export const userRoleSchema = z.enum(['CUSTOMER', 'ADMIN', 'LIVREUR']);
+export const userRoleSchema = z.enum([
+  'CUSTOMER',
+  'ADMIN',
+  'LIVREUR',
+  'CUISINIER',
+]);
 
 /** E.164-ish phone: digits with optional leading + */
 export const phoneSchema = z

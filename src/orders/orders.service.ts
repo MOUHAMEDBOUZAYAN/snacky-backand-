@@ -265,6 +265,7 @@ export class OrdersService {
       deliveredAt: order.deliveredAt?.toISOString() ?? null,
       deliveryDurationSeconds: order.deliveryDurationSeconds ?? null,
       note: order.note,
+      ticketPrinted: order.ticketPrinted,
       total: order.total.toNumber(),
       createdAt: order.createdAt.toISOString(),
       updatedAt: order.updatedAt.toISOString(),
@@ -776,18 +777,19 @@ export class OrdersService {
 
   async findOne(id: string, viewer?: AuthUser): Promise<OrderResponse> {
     const isAdmin = viewer?.role === UserRole.ADMIN;
+    const isCook = viewer?.role === UserRole.CUISINIER;
     const isDriver = viewer?.role === UserRole.LIVREUR;
 
     const order = await this.prisma.order.findUnique({
       where: { id },
-      include: isAdmin || isDriver ? adminOrderInclude : orderInclude,
+      include: isAdmin || isCook || isDriver ? adminOrderInclude : orderInclude,
     });
 
     if (!order) {
       throw new NotFoundException(`Order "${id}" not found`);
     }
 
-    if (viewer && !isAdmin) {
+    if (viewer && !isAdmin && !isCook) {
       const isOwner = order.userId === viewer.id;
       const isAssignedDriver = isDriver && order.assignedDriverId === viewer.id;
       if (!isOwner && !isAssignedDriver) {
@@ -798,8 +800,8 @@ export class OrdersService {
     const isAssignedDriver = isDriver && order.assignedDriverId === viewer?.id;
 
     return this.serializeOrder(order, {
-      includeCustomer: isAdmin || isAssignedDriver,
-      includeDriver: isAdmin || isDriver,
+      includeCustomer: isAdmin || isCook || isAssignedDriver,
+      includeDriver: isAdmin || isCook || isDriver,
     });
   }
 
@@ -816,9 +818,30 @@ export class OrdersService {
 
     const isAdmin = actor.role === UserRole.ADMIN;
     const isDriver = actor.role === UserRole.LIVREUR;
+    const isCook = actor.role === UserRole.CUISINIER;
 
-    if (!isAdmin && !isDriver) {
+    if (!isAdmin && !isDriver && !isCook) {
       throw new ForbiddenException('Insufficient permissions');
+    }
+
+    if (isCook) {
+      const isNonDeliveryComplete =
+        order.status === OrderStatus.READY &&
+        dto.status === OrderStatus.COMPLETED &&
+        (order.type === OrderType.PICKUP || order.type === OrderType.DINE_IN);
+      const isKitchenTransition =
+        (order.status === OrderStatus.PENDING &&
+          (dto.status === OrderStatus.PREPARING ||
+            dto.status === OrderStatus.CANCELLED)) ||
+        (order.status === OrderStatus.PREPARING &&
+          (dto.status === OrderStatus.READY ||
+            dto.status === OrderStatus.CANCELLED)) ||
+        isNonDeliveryComplete;
+      if (!isKitchenTransition) {
+        throw new ForbiddenException(
+          'Cuisiniers may only move orders PENDING→PREPARING, PREPARING→READY, READY→COMPLETED (PICKUP/DINE_IN), or cancel from PENDING/PREPARING',
+        );
+      }
     }
 
     if (isDriver) {
@@ -873,10 +896,22 @@ export class OrdersService {
       }
     }
 
-    const updated = await this.prisma.order.update({
-      where: { id },
-      data,
-      include: adminOrderInclude,
+    // Auto-print once: flip ticketPrinted atomically with the PREPARING change,
+    // so only the call that flips the flag gets printTicketNow=true.
+    let printedNow = false;
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (dto.status === OrderStatus.PREPARING) {
+        const { count } = await tx.order.updateMany({
+          where: { id, ticketPrinted: false },
+          data: { ticketPrinted: true },
+        });
+        printedNow = count === 1;
+      }
+      return tx.order.update({
+        where: { id },
+        data,
+        include: adminOrderInclude,
+      });
     });
 
     this.notifications.notifyOrderStatusChanged({
@@ -894,10 +929,13 @@ export class OrdersService {
       this.notifications.notifyLivreursDeliveryReady(updated.id);
     }
 
-    return this.serializeOrder(updated, {
-      includeCustomer: true,
-      includeDriver: true,
-    });
+    return {
+      ...this.serializeOrder(updated, {
+        includeCustomer: true,
+        includeDriver: true,
+      }),
+      printTicketNow: printedNow,
+    };
   }
 
   async createRating(

@@ -35,6 +35,13 @@ export const createDriverSchema = z.object({
     .max(100, 'commissionPercent must be <= 100'),
 });
 
+/** Kitchen cook account — no phone, no commission. */
+export const createCuisinierSchema = z.object({
+  fullName: z.string().trim().min(1).max(120),
+  email: z.email(),
+  password: passwordSchema,
+});
+
 export const updateUserSchema = z
   .object({
     fullName: z.string().trim().min(1).max(120).optional(),
@@ -199,6 +206,7 @@ export const driverBalanceSchema = z.object({
 export class ListUsersQueryDto extends createZodDto(listUsersQuerySchema) {}
 export class UserIdParamDto extends createZodDto(userIdParamSchema) {}
 export class CreateDriverDto extends createZodDto(createDriverSchema) {}
+export class CreateCuisinierDto extends createZodDto(createCuisinierSchema) {}
 export class UpdateUserDto extends createZodDto(updateUserSchema) {}
 export class DriverStatementQueryDto extends createZodDto(
   driverStatementQuerySchema,
@@ -213,6 +221,7 @@ export class PayoutHistoryQueryDto extends createZodDto(
 
 export type ListUsersQueryInput = z.infer<typeof listUsersQuerySchema>;
 export type CreateDriverInput = z.infer<typeof createDriverSchema>;
+export type CreateCuisinierInput = z.infer<typeof createCuisinierSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type DriverStatementQueryInput = z.infer<
   typeof driverStatementQuerySchema

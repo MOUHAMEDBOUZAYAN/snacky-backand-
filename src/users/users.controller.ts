@@ -18,6 +18,7 @@ import {
 import { UserRole } from '@prisma/client';
 import { UsersService } from './users.service';
 import {
+  CreateCuisinierDto,
   CreateDriverDto,
   DriverRatingsQueryDto,
   DriverStatementQueryDto,
@@ -52,12 +53,24 @@ export class UsersController {
     return this.usersService.createDriver(dto);
   }
 
+  @Post('cuisiniers')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Create a kitchen cook account (ADMIN)',
+    description:
+      'Creates a CUISINIER (email, password, fullName; no phone or commission).',
+  })
+  @ApiCreatedResponse({ description: 'Cuisinier created' })
+  createCuisinier(@Body() dto: CreateCuisinierDto) {
+    return this.usersService.createCuisinier(dto);
+  }
+
   @Get()
   @Roles(UserRole.ADMIN)
   @ApiOperation({
     summary: 'List users with stats (ADMIN)',
     description:
-      'Paginated. Filter by role (CUSTOMER|ADMIN|LIVREUR). For LIVREUR, includes commissionPercent + driverStats.',
+      'Paginated. Filter by role (CUSTOMER|ADMIN|LIVREUR|CUISINIER). For LIVREUR, includes commissionPercent + driverStats.',
   })
   @ApiOkResponse({ description: 'Paginated users with stats' })
   list(@Query() query: ListUsersQueryDto) {

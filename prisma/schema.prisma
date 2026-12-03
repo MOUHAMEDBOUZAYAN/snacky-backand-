@@ -11,6 +11,7 @@ enum UserRole {
   CUSTOMER
   ADMIN
   LIVREUR
+  CUISINIER
 }
 
 enum OrderStatus {
@@ -215,6 +216,8 @@ model Order {
   /** deliveredAt − acceptedAt in seconds (set on COMPLETED). */
   deliveryDurationSeconds Int?          @map("delivery_duration_seconds")
   note                    String?
+  /** Kitchen ticket already auto-printed (flipped atomically on first PREPARING). */
+  ticketPrinted           Boolean       @default(false) @map("ticket_printed")
   total                   Decimal       @db.Decimal(10, 2)
   createdAt               DateTime      @default(now()) @map("created_at")
   updatedAt               DateTime      @updatedAt @map("updated_at")

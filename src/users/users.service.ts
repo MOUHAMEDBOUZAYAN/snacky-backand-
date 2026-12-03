@@ -10,6 +10,7 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   AdminUserResponse,
+  CreateCuisinierInput,
   CreateDriverInput,
   DriverBalance,
   DriverRatingsQueryInput,
@@ -336,6 +337,32 @@ export class UsersService {
     });
 
     return this.serializeUser(user, this.emptyStats(), this.emptyDriverStats());
+  }
+
+  async createCuisinier(dto: CreateCuisinierInput): Promise<AdminUserResponse> {
+    const email = dto.email.toLowerCase().trim();
+
+    const existing = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException('Email is already registered');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const user = await this.prisma.user.create({
+      data: {
+        fullName: dto.fullName.trim(),
+        email,
+        phone: null,
+        passwordHash,
+        role: UserRole.CUISINIER,
+      },
+      select: this.userSelect,
+    });
+
+    return this.serializeUser(user, this.emptyStats());
   }
 
   async list(query: ListUsersQueryInput): Promise<PaginatedUsersResponse> {

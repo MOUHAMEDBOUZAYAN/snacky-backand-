@@ -92,10 +92,10 @@ export class OrdersController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.CUISINIER)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'List all orders (ADMIN)',
+    summary: 'List all orders (ADMIN or CUISINIER)',
     description:
       'Newest first. Filter by status; paginate with limit/offset. Each order includes customer and assignedDriver when present.',
   })
@@ -156,7 +156,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Get an order by id',
     description:
-      'Admins can view any order; customers their own; livreurs their assigned deliveries. Includes hasRated/rating.',
+      'Admins and cuisiniers can view any order; customers their own; livreurs their assigned deliveries. Includes hasRated/rating.',
   })
   @ApiOkResponse({ description: 'Order details' })
   findOne(@Param() params: OrderIdParamDto, @CurrentUser() user: AuthUser) {
@@ -165,12 +165,12 @@ export class OrdersController {
 
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.LIVREUR)
+  @Roles(UserRole.ADMIN, UserRole.LIVREUR, UserRole.CUISINIER)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Update order status (ADMIN or assigned LIVREUR)',
+    summary: 'Update order status (ADMIN, CUISINIER or assigned LIVREUR)',
     description:
-      'ADMIN: full transitions. LIVREUR: only own assigned order, READY→OUT_FOR_DELIVERY→COMPLETED. DELIVERY COMPLETED sets deliveredAt and deliveryDurationSeconds (from acceptedAt).',
+      'ADMIN: full transitions. CUISINIER: kitchen only (PENDING→PREPARING, PREPARING→READY, READY→COMPLETED for PICKUP/DINE_IN, CANCELLED from PENDING/PREPARING). Moving to PREPARING returns printTicketNow=true exactly once per order (atomic ticketPrinted flip), false otherwise. LIVREUR: only own assigned order, READY→OUT_FOR_DELIVERY→COMPLETED. DELIVERY COMPLETED sets deliveredAt and deliveryDurationSeconds (from acceptedAt).',
   })
   @ApiOkResponse({ description: 'Order status updated' })
   updateStatus(
