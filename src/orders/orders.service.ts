@@ -462,20 +462,33 @@ export class OrdersService {
       const lineSauces: PreparedLine['sauces'] = [];
 
       if (menuItem.requiresSauce) {
-        const chosenId = line.sauceId?.trim() || '';
-        const sauce = chosenId ? saucesById.get(chosenId) : undefined;
-        if (!sauce || !sauce.isActive) {
+        const chosenIds = [
+          ...new Set(
+            [...(line.sauceIds ?? []), ...(line.sauceId ? [line.sauceId] : [])]
+              .map((s) => s.trim())
+              .filter(Boolean),
+          ),
+        ];
+        if (chosenIds.length === 0) {
           throw new BadRequestException('Veuillez choisir une sauce');
         }
-        sauceId = sauce.id;
-        sauceName = sauce.name;
-        saucePriceDelta = sauce.priceDelta;
-        lineSauces.push({
-          sauceId: sauce.id,
-          name: sauce.name,
-          priceDelta: sauce.priceDelta,
-        });
-        unitPrice = unitPrice.add(sauce.priceDelta);
+        for (const id of chosenIds) {
+          const sauce = saucesById.get(id);
+          if (!sauce || !sauce.isActive) {
+            throw new BadRequestException('Sauce invalide');
+          }
+          lineSauces.push({
+            sauceId: sauce.id,
+            name: sauce.name,
+            priceDelta: sauce.priceDelta,
+          });
+          unitPrice = unitPrice.add(sauce.priceDelta);
+        }
+        // Legacy single-sauce columns mirror the first selected sauce.
+        const first = lineSauces[0]!;
+        sauceId = first.sauceId;
+        sauceName = first.name;
+        saucePriceDelta = first.priceDelta;
       }
 
       const uniqueExtraIds = [...new Set(line.extraIds ?? [])];
