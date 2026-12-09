@@ -45,11 +45,16 @@ export const createCuisinierSchema = z.object({
 export const updateUserSchema = z
   .object({
     fullName: z.string().trim().min(1).max(120).optional(),
+    phone: phoneSchema.optional(),
+    email: z.email().optional(),
     commissionPercent: z.coerce.number().min(0).max(100).optional().nullable(),
   })
   .refine(
     (data) =>
-      data.fullName !== undefined || data.commissionPercent !== undefined,
+      data.fullName !== undefined ||
+      data.phone !== undefined ||
+      data.email !== undefined ||
+      data.commissionPercent !== undefined,
     { message: 'At least one field is required' },
   );
 

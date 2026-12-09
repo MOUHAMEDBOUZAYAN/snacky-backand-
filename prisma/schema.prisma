@@ -339,3 +339,14 @@ model Reservation {
   @@index([status])
   @@map("reservations")
 }
+
+model StoreSettings {
+  id            String   @id @default("default")
+  openTime      String   @default("10:00") @map("open_time")
+  closeTime     String   @default("23:00") @map("close_time")
+  manualClosed  Boolean  @default(false) @map("manual_closed")
+  closedMessage String?  @map("closed_message")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("store_settings")
+}

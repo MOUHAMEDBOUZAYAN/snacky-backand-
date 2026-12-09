@@ -26,6 +26,7 @@ import {
 } from '../users/dto/users.schemas';
 import type { AuthUser } from '../auth/types/auth.types';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SettingsService } from '../settings/settings.service';
 
 export const DELIVERY_ALREADY_TAKEN_MESSAGE = 'Déjà prise' as const;
 
@@ -184,6 +185,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   /**
@@ -366,6 +368,8 @@ export class OrdersService {
     dto: CreateOrderInput,
     userId: string | null,
   ): Promise<OrderResponse> {
+    await this.settings.assertOpen();
+
     if (userId) {
       const account = await this.prisma.user.findUnique({
         where: { id: userId },
@@ -952,6 +956,37 @@ export class OrdersService {
       }),
       printTicketNow: printedNow,
     };
+  }
+
+  async markTicketPrinted(id: string): Promise<OrderResponse> {
+    const existing = await this.prisma.order.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException(`Order "${id}" not found`);
+    }
+
+    const updated = await this.prisma.order.update({
+      where: { id },
+      data: { ticketPrinted: true },
+      include: adminOrderInclude,
+    });
+
+    return this.serializeOrder(updated, {
+      includeCustomer: true,
+      includeDriver: true,
+    });
+  }
+
+  async markTicketsPrinted(ids: string[]): Promise<{ count: number }> {
+    const { count } = await this.prisma.order.updateMany({
+      where: { id: { in: ids } },
+      data: { ticketPrinted: true },
+    });
+
+    return { count };
   }
 
   async createRating(

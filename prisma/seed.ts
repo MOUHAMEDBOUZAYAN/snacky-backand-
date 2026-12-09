@@ -648,6 +648,12 @@ async function main() {
   await seedSampleOrders(itemsByName);
   await seedSampleReservations();
 
+  await prisma.storeSettings.upsert({
+    where: { id: 'default' },
+    update: {},
+    create: { id: 'default' },
+  });
+
   const categoryCount = await prisma.category.count({
     where: { slug: { in: [...SEED_CATEGORIES.map((c) => c.slug)] } },
   });

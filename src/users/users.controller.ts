@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -194,11 +195,23 @@ export class UsersController {
   @ApiOperation({
     summary: 'Update a user (ADMIN)',
     description:
-      'Update fullName and/or commissionPercent (LIVREUR only for commission).',
+      'Update fullName, email, phone, and/or commissionPercent (LIVREUR only for commission).',
   })
   @ApiOkResponse({ description: 'User updated' })
   update(@Param() params: UserIdParamDto, @Body() dto: UpdateUserDto) {
     return this.usersService.updateUser(params.id, dto);
+  }
+
+  @Delete(':id')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Delete a user or driver (ADMIN)',
+    description:
+      'Cannot delete self or ADMIN. For LIVREUR, rejects if active deliveries or unpaid commissions exist.',
+  })
+  @ApiOkResponse({ description: 'User deleted' })
+  remove(@Param() params: UserIdParamDto, @CurrentUser() actor: AuthUser) {
+    return this.usersService.remove(params.id, actor);
   }
 
   @Get(':id')

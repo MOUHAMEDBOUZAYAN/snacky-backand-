@@ -120,6 +120,13 @@ export const orderIdParamSchema = z.object({
   id: z.string().min(1),
 });
 
+export const markOrdersPrintedSchema = z.object({
+  ids: z
+    .array(z.string().trim().min(1))
+    .min(1, 'At least one order id is required')
+    .max(200, 'At most 200 order ids are allowed'),
+});
+
 export const orderItemExtraResponseSchema = z.object({
   name: z.string(),
   priceDelta: z.number(),
@@ -335,6 +342,9 @@ export class UpdateOrderStatusDto extends createZodDto(
   updateOrderStatusSchema,
 ) {}
 export class OrderIdParamDto extends createZodDto(orderIdParamSchema) {}
+export class MarkOrdersPrintedDto extends createZodDto(
+  markOrdersPrintedSchema,
+) {}
 export class CreateOrderRatingDto extends createZodDto(
   createOrderRatingSchema,
 ) {}
@@ -346,6 +356,7 @@ export type ListMyDeliveriesQueryInput = z.infer<
   typeof listMyDeliveriesQuerySchema
 >;
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+export type MarkOrdersPrintedInput = z.infer<typeof markOrdersPrintedSchema>;
 export type OrderCustomerResponse = z.infer<typeof orderCustomerResponseSchema>;
 export type OrderResponse = z.infer<typeof orderResponseSchema>;
 export type AvailableDeliveryResponse = z.infer<

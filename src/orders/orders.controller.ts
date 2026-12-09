@@ -22,6 +22,7 @@ import {
   CreateOrderRatingDto,
   ListMyDeliveriesQueryDto,
   ListOrdersQueryDto,
+  MarkOrdersPrintedDto,
   OrderIdParamDto,
   UpdateOrderStatusDto,
 } from './dto/orders.schemas';
@@ -161,6 +162,32 @@ export class OrdersController {
   @ApiOkResponse({ description: 'Order details' })
   findOne(@Param() params: OrderIdParamDto, @CurrentUser() user: AuthUser) {
     return this.ordersService.findOne(params.id, user);
+  }
+
+  @Post('tickets/mark-printed')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.CUISINIER)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Mark multiple order tickets as printed (ADMIN or CUISINIER)',
+    description: 'Sets ticketPrinted=true for up to 200 orders at once.',
+  })
+  @ApiOkResponse({ description: 'Number of updated orders' })
+  markTicketsPrinted(@Body() dto: MarkOrdersPrintedDto) {
+    return this.ordersService.markTicketsPrinted(dto.ids);
+  }
+
+  @Patch(':id/ticket-printed')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.CUISINIER)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Mark a single order ticket as printed (ADMIN or CUISINIER)',
+    description: 'Sets ticketPrinted=true and returns the updated order.',
+  })
+  @ApiOkResponse({ description: 'Order updated with ticketPrinted=true' })
+  markTicketPrinted(@Param() params: OrderIdParamDto) {
+    return this.ordersService.markTicketPrinted(params.id);
   }
 
   @Patch(':id/status')

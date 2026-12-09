@@ -450,12 +450,47 @@ export class UsersService {
       }
     }
 
+    let nextEmail: string | undefined;
+    if (dto.email !== undefined) {
+      const normalized = dto.email.trim().toLowerCase();
+      if (normalized !== user.email.toLowerCase()) {
+        const emailTaken = await this.prisma.user.findFirst({
+          where: {
+            email: { equals: normalized, mode: 'insensitive' },
+            id: { not: id },
+          },
+          select: { id: true },
+        });
+        if (emailTaken) {
+          throw new ConflictException('Email is already registered');
+        }
+      }
+      nextEmail = normalized;
+    }
+
+    let nextPhone: string | undefined;
+    if (dto.phone !== undefined) {
+      const normalized = dto.phone.trim();
+      if (normalized !== user.phone) {
+        const phoneTaken = await this.prisma.user.findFirst({
+          where: { phone: normalized, id: { not: id } },
+          select: { id: true },
+        });
+        if (phoneTaken) {
+          throw new ConflictException('Phone number is already registered');
+        }
+      }
+      nextPhone = normalized;
+    }
+
     const updated = await this.prisma.user.update({
       where: { id },
       data: {
         ...(dto.fullName !== undefined
           ? { fullName: dto.fullName.trim() }
           : {}),
+        ...(nextEmail !== undefined ? { email: nextEmail } : {}),
+        ...(nextPhone !== undefined ? { phone: nextPhone } : {}),
         ...(dto.commissionPercent !== undefined
           ? {
               commissionPercent:
@@ -479,6 +514,68 @@ export class UsersService {
       statsMap.get(updated.id) ?? this.emptyStats(),
       driverStats,
     );
+  }
+
+  async remove(id: string, actor: AuthUser): Promise<{ success: true }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, role: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException(`User "${id}" not found`);
+    }
+
+    if (user.id === actor.id) {
+      throw new ForbiddenException(
+        'Vous ne pouvez pas supprimer votre propre compte',
+      );
+    }
+
+    if (user.role === UserRole.ADMIN) {
+      throw new ForbiddenException(
+        'Impossible de supprimer un compte administrateur',
+      );
+    }
+
+    if (user.role === UserRole.LIVREUR) {
+      const [activeDeliveries, unpaidCommission] = await Promise.all([
+        this.prisma.order.count({
+          where: {
+            assignedDriverId: id,
+            status: {
+              in: [
+                OrderStatus.PENDING,
+                OrderStatus.PREPARING,
+                OrderStatus.READY,
+                OrderStatus.OUT_FOR_DELIVERY,
+              ],
+            },
+          },
+        }),
+        this.prisma.order.findFirst({
+          where: {
+            assignedDriverId: id,
+            status: OrderStatus.COMPLETED,
+            driverPaidOut: false,
+            driverCommissionAmount: { gt: 0 },
+          },
+          select: { id: true },
+        }),
+      ]);
+
+      if (activeDeliveries > 0) {
+        throw new ConflictException('Ce livreur a des livraisons en cours');
+      }
+
+      if (unpaidCommission) {
+        throw new ConflictException("Réglez d'abord les commissions impayées");
+      }
+    }
+
+    await this.prisma.user.delete({ where: { id } });
+
+    return { success: true };
   }
 
   async block(id: string, actorId: string): Promise<AdminUserResponse> {
