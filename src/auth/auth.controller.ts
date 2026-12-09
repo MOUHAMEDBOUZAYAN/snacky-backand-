@@ -15,6 +15,7 @@ import {
   RefreshTokenDto,
   RegisterDto,
   ResetPasswordDto,
+  UpdateMeDto,
 } from './dto/auth.schemas';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
@@ -94,6 +95,19 @@ export class AuthController {
   @ApiOkResponse({ description: 'Current user profile' })
   me(@CurrentUser() user: AuthUser) {
     return this.authService.me(user);
+  }
+
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Update current user profile (phone and/or fullName)',
+    description:
+      'Updates phone (unique check → 409 if taken) and/or fullName. Returns the same shape as GET /auth/me.',
+  })
+  @ApiOkResponse({ description: 'Updated user profile' })
+  updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateMeDto) {
+    return this.authService.updateMe(user, dto);
   }
 
   @Post('forgot-password')

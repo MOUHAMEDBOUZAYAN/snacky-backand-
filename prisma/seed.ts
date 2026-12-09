@@ -654,6 +654,47 @@ async function main() {
     create: { id: 'default' },
   });
 
+  const initialDeliveryPlaces = [
+    {
+      id: 'place-fst',
+      label: 'Devant Bab FST (Faculté des Sciences et Techniques)',
+      sortOrder: 0,
+    },
+    {
+      id: 'place-fp',
+      label: 'Devant Bab FP (Faculté Polydisciplinaire)',
+      sortOrder: 1,
+    },
+    {
+      id: 'place-cite-u',
+      label: 'Devant Bab Cité Universitaire principale',
+      sortOrder: 2,
+    },
+    {
+      id: 'place-feg',
+      label: 'Devant Bab FEG',
+      sortOrder: 3,
+    },
+    {
+      id: 'place-ens',
+      label: 'Devant Bab ENS',
+      sortOrder: 4,
+    },
+  ] as const;
+
+  for (const place of initialDeliveryPlaces) {
+    await prisma.deliveryPlace.upsert({
+      where: { id: place.id },
+      update: {},
+      create: {
+        id: place.id,
+        label: place.label,
+        isActive: true,
+        sortOrder: place.sortOrder,
+      },
+    });
+  }
+
   const categoryCount = await prisma.category.count({
     where: { slug: { in: [...SEED_CATEGORIES.map((c) => c.slug)] } },
   });

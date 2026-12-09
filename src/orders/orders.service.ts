@@ -373,13 +373,20 @@ export class OrdersService {
     if (userId) {
       const account = await this.prisma.user.findUnique({
         where: { id: userId },
-        select: { isBlocked: true },
+        select: { isBlocked: true, phone: true },
       });
 
       if (account?.isBlocked) {
         throw new ForbiddenException({
           code: USER_BLOCKED_CODE,
           message: USER_BLOCKED_MESSAGE,
+        });
+      }
+
+      if (!account?.phone?.trim()) {
+        throw new ConflictException({
+          code: 'PHONE_REQUIRED',
+          message: 'Ajoutez votre numéro de téléphone avant de commander',
         });
       }
     }

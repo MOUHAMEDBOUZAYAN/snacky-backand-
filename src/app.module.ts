@@ -18,6 +18,7 @@ import { UploadsModule } from './uploads/uploads.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { MailModule } from './mail/mail.module';
 import { SettingsModule } from './settings/settings.module';
+import { DeliveryPlacesModule } from './delivery-places/delivery-places.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { SettingsModule } from './settings/settings.module';
     UploadsModule,
     NotificationsModule,
     SettingsModule,
+    DeliveryPlacesModule,
   ],
   providers: [
     {

@@ -24,6 +24,7 @@ import {
   RefreshResponse,
   RegisterInput,
   ResetPasswordInput,
+  UpdateMeInput,
   UserResponse,
 } from './dto/auth.schemas';
 import type {
@@ -341,6 +342,33 @@ export class AuthService {
 
   me(user: AuthUser): UserResponse {
     return this.serializeUser(user);
+  }
+
+  async updateMe(actor: AuthUser, dto: UpdateMeInput): Promise<UserResponse> {
+    let nextPhone: string | undefined;
+    if (dto.phone !== undefined) {
+      const normalized = dto.phone.trim();
+      const taken = await this.prisma.user.findFirst({
+        where: { phone: normalized, id: { not: actor.id } },
+        select: { id: true },
+      });
+      if (taken) {
+        throw new ConflictException('Ce numéro est déjà utilisé');
+      }
+      nextPhone = normalized;
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: actor.id },
+      data: {
+        ...(nextPhone !== undefined ? { phone: nextPhone } : {}),
+        ...(dto.fullName !== undefined
+          ? { fullName: dto.fullName.trim() }
+          : {}),
+      },
+    });
+
+    return this.serializeUser(updated);
   }
 
   async forgotPassword(dto: ForgotPasswordInput): Promise<{ success: true }> {

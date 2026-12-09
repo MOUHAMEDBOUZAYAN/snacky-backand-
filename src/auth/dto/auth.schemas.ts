@@ -57,6 +57,15 @@ export const changePasswordSchema = z.object({
   newPassword: passwordSchema,
 });
 
+export const updateMeSchema = z
+  .object({
+    phone: phoneSchema.optional(),
+    fullName: z.string().trim().min(1).max(120).optional(),
+  })
+  .refine((data) => data.phone !== undefined || data.fullName !== undefined, {
+    message: 'At least one field is required',
+  });
+
 export const userResponseSchema = z.object({
   id: z.string().uuid(),
   phone: z.string().nullable(),
@@ -94,6 +103,7 @@ export class RefreshTokenDto extends createZodDto(refreshTokenSchema) {}
 export class ForgotPasswordDto extends createZodDto(forgotPasswordSchema) {}
 export class ResetPasswordDto extends createZodDto(resetPasswordSchema) {}
 export class ChangePasswordDto extends createZodDto(changePasswordSchema) {}
+export class UpdateMeDto extends createZodDto(updateMeSchema) {}
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -102,6 +112,7 @@ export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 export type UserResponse = z.infer<typeof userResponseSchema>;
 export type AuthTokens = z.infer<typeof authTokensSchema>;
 export type AuthResponse = z.infer<typeof authResponseSchema>;
