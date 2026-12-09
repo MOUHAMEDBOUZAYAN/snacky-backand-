@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   InternalServerErrorException,
@@ -8,17 +9,21 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import { User, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomInt } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
 import { Env } from '../config/env.validation';
 import {
   AuthResponse,
   AuthTokens,
+  ChangePasswordInput,
+  ForgotPasswordInput,
   GoogleLoginInput,
   LoginInput,
   RefreshResponse,
   RegisterInput,
+  ResetPasswordInput,
   UserResponse,
 } from './dto/auth.schemas';
 import type {
@@ -28,6 +33,10 @@ import type {
 } from './types/auth.types';
 
 const BCRYPT_ROUNDS = 12;
+const RESET_CODE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const RESET_THROTTLE_MS = 60 * 1000; // 60 seconds between codes
+const RESET_MAX_PER_HOUR = 5;
+const RESET_MAX_ATTEMPTS = 5;
 
 @Injectable()
 export class AuthService {
@@ -37,6 +46,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService<Env, true>,
+    private readonly mailService: MailService,
   ) {}
 
   serializeUser(
@@ -331,5 +341,157 @@ export class AuthService {
 
   me(user: AuthUser): UserResponse {
     return this.serializeUser(user);
+  }
+
+  async forgotPassword(dto: ForgotPasswordInput): Promise<{ success: true }> {
+    const email = dto.email.trim();
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      select: { id: true, email: true },
+    });
+
+    if (!user) {
+      // Never leak whether the email exists.
+      return { success: true };
+    }
+
+    const now = new Date();
+    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+
+    const [latest, recentCount] = await Promise.all([
+      this.prisma.passwordReset.findFirst({
+        where: { userId: user.id },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      }),
+      this.prisma.passwordReset.count({
+        where: {
+          userId: user.id,
+          createdAt: { gte: oneHourAgo },
+        },
+      }),
+    ]);
+
+    if (
+      latest &&
+      now.getTime() - latest.createdAt.getTime() < RESET_THROTTLE_MS
+    ) {
+      return { success: true };
+    }
+
+    if (recentCount >= RESET_MAX_PER_HOUR) {
+      return { success: true };
+    }
+
+    const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const codeHash = await bcrypt.hash(code, BCRYPT_ROUNDS);
+    const expiresAt = new Date(now.getTime() + RESET_CODE_TTL_MS);
+
+    await this.prisma.$transaction([
+      this.prisma.passwordReset.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: now },
+      }),
+      this.prisma.passwordReset.create({
+        data: {
+          userId: user.id,
+          codeHash,
+          expiresAt,
+          attempts: 0,
+        },
+      }),
+    ]);
+
+    await this.mailService.sendPasswordResetCode(user.email, code);
+
+    return { success: true };
+  }
+
+  async resetPassword(dto: ResetPasswordInput): Promise<{ success: true }> {
+    const email = dto.email.trim();
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      select: { id: true },
+    });
+
+    if (!user) {
+      throw new BadRequestException('Code invalide ou expiré');
+    }
+
+    const now = new Date();
+    const reset = await this.prisma.passwordReset.findFirst({
+      where: {
+        userId: user.id,
+        usedAt: null,
+        expiresAt: { gt: now },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!reset) {
+      throw new BadRequestException('Code invalide ou expiré');
+    }
+
+    const nextAttempts = reset.attempts + 1;
+    if (nextAttempts > RESET_MAX_ATTEMPTS) {
+      await this.prisma.passwordReset.update({
+        where: { id: reset.id },
+        data: { attempts: nextAttempts, usedAt: now },
+      });
+      throw new BadRequestException(
+        'Trop de tentatives. Veuillez demander un nouveau code.',
+      );
+    }
+
+    const matches = await bcrypt.compare(dto.code.trim(), reset.codeHash);
+    if (!matches) {
+      await this.prisma.passwordReset.update({
+        where: { id: reset.id },
+        data: { attempts: nextAttempts },
+      });
+      throw new BadRequestException('Code incorrect');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash },
+      }),
+      this.prisma.passwordReset.update({
+        where: { id: reset.id },
+        data: { attempts: nextAttempts, usedAt: now },
+      }),
+    ]);
+
+    return { success: true };
+  }
+
+  async changePassword(
+    actor: AuthUser,
+    dto: ChangePasswordInput,
+  ): Promise<{ success: true }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: actor.id },
+      select: { id: true, passwordHash: true },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User no longer exists');
+    }
+
+    const valid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!valid) {
+      throw new BadRequestException('Mot de passe actuel incorrect');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+
+    return { success: true };
   }
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -8,10 +8,13 @@ import {
 } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import {
+  ChangePasswordDto,
+  ForgotPasswordDto,
   GoogleLoginDto,
   LoginDto,
   RefreshTokenDto,
   RegisterDto,
+  ResetPasswordDto,
 } from './dto/auth.schemas';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
@@ -91,5 +94,42 @@ export class AuthController {
   @ApiOkResponse({ description: 'Current user profile' })
   me(@CurrentUser() user: AuthUser) {
     return this.authService.me(user);
+  }
+
+  @Post('forgot-password')
+  @ApiOperation({
+    summary: 'Request a 6-digit password reset code by email',
+    description:
+      'Always returns { success: true } without revealing whether the email exists. Throttled (60s cooldown, max 5/hour).',
+  })
+  @ApiOkResponse({ description: 'Request accepted' })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Post('reset-password')
+  @ApiOperation({
+    summary: 'Reset password using a 6-digit code',
+    description:
+      'Validates the latest unexpired code (max 5 attempts) and sets the new password.',
+  })
+  @ApiOkResponse({ description: 'Password reset' })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
+  }
+
+  @Patch('change-password')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Change password for the authenticated user',
+    description: 'Verifies currentPassword and updates passwordHash.',
+  })
+  @ApiOkResponse({ description: 'Password updated' })
+  changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user, dto);
   }
 }

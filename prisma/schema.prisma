@@ -60,6 +60,7 @@ model User {
   driverRatings      OrderRating[] @relation("DriverRatings")
   pushTokens         PushToken[]
   driverPayouts      DriverPayout[]
+  passwordResets     PasswordReset[]
 
   @@index([isBlocked])
   @@index([role])
@@ -79,6 +80,20 @@ model DriverPayout {
 
   @@index([driverId, paidAt])
   @@map("driver_payouts")
+}
+
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @map("code_hash")
+  expiresAt DateTime  @map("expires_at")
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("password_resets")
 }
 
 model PushToken {

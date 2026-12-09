@@ -644,7 +644,7 @@ export class OrdersService {
   ): Promise<PaginatedAvailableDeliveries> {
     const where: Prisma.OrderWhereInput = {
       type: OrderType.DELIVERY,
-      status: OrderStatus.READY,
+      status: { in: [OrderStatus.PREPARING, OrderStatus.READY] },
       assignedDriverId: null,
     };
 
@@ -746,7 +746,8 @@ export class OrdersService {
 
       if (
         order.type !== OrderType.DELIVERY ||
-        order.status !== OrderStatus.READY ||
+        (order.status !== OrderStatus.PREPARING &&
+          order.status !== OrderStatus.READY) ||
         order.assignedDriverId != null
       ) {
         throw new ConflictException(DELIVERY_ALREADY_TAKEN_MESSAGE);
@@ -760,7 +761,7 @@ export class OrdersService {
         where: {
           id: orderId,
           type: OrderType.DELIVERY,
-          status: OrderStatus.READY,
+          status: { in: [OrderStatus.PREPARING, OrderStatus.READY] },
           assignedDriverId: null,
         },
         data: {
@@ -769,6 +770,8 @@ export class OrdersService {
           driverPaidOut: false,
           driverPaidOutAt: null,
           acceptedAt: new Date(),
+          // Accept = claim + start delivery (skip READY → OUT_FOR_DELIVERY step).
+          status: OrderStatus.OUT_FOR_DELIVERY,
         },
       });
 

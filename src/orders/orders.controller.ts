@@ -170,7 +170,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Update order status (ADMIN, CUISINIER or assigned LIVREUR)',
     description:
-      'ADMIN: full transitions. CUISINIER: kitchen only (PENDING→PREPARING, PREPARING→READY, READY→COMPLETED for PICKUP/DINE_IN, CANCELLED from PENDING/PREPARING). Moving to PREPARING returns printTicketNow=true exactly once per order (atomic ticketPrinted flip), false otherwise. LIVREUR: only own assigned order, READY→OUT_FOR_DELIVERY→COMPLETED. DELIVERY COMPLETED sets deliveredAt and deliveryDurationSeconds (from acceptedAt).',
+      'ADMIN: full transitions. CUISINIER: kitchen only (PENDING→PREPARING, PREPARING→READY, READY→COMPLETED for PICKUP/DINE_IN, CANCELLED from PENDING/PREPARING). Moving to PREPARING returns printTicketNow=true exactly once per order (atomic ticketPrinted flip), false otherwise. LIVREUR: acceptDelivery assigns driver and sets OUT_FOR_DELIVERY; then only own order OUT_FOR_DELIVERY→COMPLETED (or CANCELLED). DELIVERY COMPLETED sets deliveredAt and deliveryDurationSeconds (from acceptedAt).',
   })
   @ApiOkResponse({ description: 'Order status updated' })
   updateStatus(

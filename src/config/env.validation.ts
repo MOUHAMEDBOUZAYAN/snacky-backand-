@@ -39,6 +39,15 @@ export const envSchema = z.object({
   GOOGLE_ANDROID_CLIENT_ID: z
     .string()
     .min(1, 'GOOGLE_ANDROID_CLIENT_ID is required'),
+  /** Optional SMTP settings for transactional emails (dev fallback logs code when unset). */
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.preprocess(
+    (v) => (v === '' || v == null ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  MAIL_FROM: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
