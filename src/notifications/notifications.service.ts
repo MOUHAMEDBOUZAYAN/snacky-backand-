@@ -168,12 +168,12 @@ export class NotificationsService {
     );
   }
 
-  notifyAdminsNewOrder(orderId: string): void {
+  notifyAdminsNewOrder(orderId: string, dailyNumber?: number | null): void {
     const short = orderId.slice(-6).toUpperCase();
     this.notifySafe(`new-order-admin:${orderId}`, () =>
       this.sendToRole(UserRole.ADMIN, {
         title: 'Nouvelle commande',
-        body: `Nouvelle commande #${short} 🔔`,
+        body: `Nouvelle commande #${dailyNumber ?? short} 🔔`,
         data: {
           orderId,
           type: 'NEW_ORDER',

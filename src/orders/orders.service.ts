@@ -247,7 +247,7 @@ export class OrdersService {
 
     const base: OrderResponse = {
       id: order.id,
-      orderNumber: order.orderNumber,
+      orderNumber: order.dailyNumber ?? order.orderNumber,
       userId: order.userId,
       status: order.status,
       type: order.type,
@@ -325,7 +325,7 @@ export class OrdersService {
   ): AvailableDeliveryResponse {
     return {
       id: order.id,
-      orderNumber: order.orderNumber,
+      orderNumber: order.dailyNumber ?? order.orderNumber,
       status: order.status,
       type: order.type,
       deliveryAddress: order.deliveryAddress,
@@ -538,8 +538,21 @@ export class OrdersService {
     const deliveryFields = this.resolveDeliveryFields(dto);
 
     const order = await this.prisma.$transaction(async (tx) => {
+      const ymd = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Africa/Casablanca',
+      }).format(new Date());
+      const businessDate = new Date(`${ymd}T00:00:00.000Z`);
+      const counter = await tx.orderDailyCounter.upsert({
+        where: { businessDate },
+        create: { businessDate, lastNumber: 1 },
+        update: { lastNumber: { increment: 1 } },
+      });
+      const dailyNumber = counter.lastNumber;
+
       return tx.order.create({
         data: {
+          businessDate,
+          dailyNumber,
           type: dto.type,
           paymentMethod: dto.paymentMethod,
           ...deliveryFields,
@@ -581,7 +594,7 @@ export class OrdersService {
       });
     });
 
-    this.notifications.notifyAdminsNewOrder(order.id);
+    this.notifications.notifyAdminsNewOrder(order.id, order.dailyNumber);
 
     return this.serializeOrder(order);
   }

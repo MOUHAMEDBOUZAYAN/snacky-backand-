@@ -203,6 +203,8 @@ model Order {
   id                      String        @id @default(cuid())
   /** Friendly sequential display number (1, 2, 3, …). Not the primary key. */
   orderNumber             Int           @unique @default(autoincrement()) @map("order_number")
+  dailyNumber             Int?          @map("daily_number")
+  businessDate            DateTime?     @map("business_date") @db.Date
   userId                  String?       @map("user_id") @db.Uuid
   user                    User?         @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
   status                  OrderStatus   @default(PENDING)
@@ -239,6 +241,8 @@ model Order {
   items                   OrderItem[]
   rating                  OrderRating?
 
+  @@unique([businessDate, dailyNumber])
+  @@index([businessDate])
   @@index([userId])
   @@index([status])
   @@index([createdAt])
@@ -246,6 +250,13 @@ model Order {
   @@index([type, status, assignedDriverId])
   @@index([assignedDriverId, status, driverPaidOut])
   @@map("orders")
+}
+
+model OrderDailyCounter {
+  businessDate DateTime @id @map("business_date") @db.Date
+  lastNumber   Int      @default(0) @map("last_number")
+
+  @@map("order_daily_counters")
 }
 
 model OrderRating {
