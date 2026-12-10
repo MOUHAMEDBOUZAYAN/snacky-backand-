@@ -6,6 +6,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import {
   ChangePasswordDto,
@@ -16,6 +17,7 @@ import {
   RegisterDto,
   ResetPasswordDto,
   UpdateMeDto,
+  VerifyResetCodeDto,
 } from './dto/auth.schemas';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
@@ -27,6 +29,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Register a new customer',
     description:
@@ -38,6 +41,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Login with email and password',
     description:
@@ -111,6 +115,7 @@ export class AuthController {
   }
 
   @Post('forgot-password')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Request a 6-digit password reset code by email',
     description:
@@ -121,13 +126,26 @@ export class AuthController {
     return this.authService.forgotPassword(dto);
   }
 
-  @Post('reset-password')
+  @Post('verify-reset-code')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({
-    summary: 'Reset password using a 6-digit code',
+    summary: 'Verify a 6-digit password reset code without consuming it',
     description:
-      'Validates the latest unexpired code (max 5 attempts) and sets the new password.',
+      'Checks the latest unexpired code (max 5 attempts) and returns { valid: true } without setting usedAt.',
   })
-  @ApiOkResponse({ description: 'Password reset' })
+  @ApiOkResponse({ description: 'Code is valid' })
+  verifyResetCode(@Body() dto: VerifyResetCodeDto) {
+    return this.authService.verifyResetCode(dto);
+  }
+
+  @Post('reset-password')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Reset password using a 6-digit code and auto-login',
+    description:
+      'Validates and consumes the latest unexpired code, updates passwordHash, and returns user + tokens.',
+  })
+  @ApiOkResponse({ description: 'Password reset with user and nested tokens' })
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
   }

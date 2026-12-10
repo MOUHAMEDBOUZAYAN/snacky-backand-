@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { validateEnv } from './config/env.validation';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { CloudflareThrottlerGuard } from './common/guards/cloudflare-throttler.guard';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
@@ -26,6 +28,12 @@ import { DeliveryPlacesModule } from './delivery-places/delivery-places.module';
       isGlobal: true,
       validate: validateEnv,
     }),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60_000,
+        limit: 120,
+      },
+    ]),
     PrismaModule,
     MailModule,
     HealthModule,
@@ -42,6 +50,10 @@ import { DeliveryPlacesModule } from './delivery-places/delivery-places.module';
     DeliveryPlacesModule,
   ],
   providers: [
+    {
+      provide: APP_GUARD,
+      useClass: CloudflareThrottlerGuard,
+    },
     {
       provide: APP_PIPE,
       useClass: ZodValidationPipe,

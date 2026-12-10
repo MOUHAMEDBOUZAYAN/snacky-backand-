@@ -48,6 +48,14 @@ export const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().optional(),
+  /** Expose Swagger UI at /docs (keep false in production). */
+  ENABLE_SWAGGER: z
+    .preprocess((v) => {
+      if (typeof v === 'boolean') return v;
+      if (typeof v === 'string') return v.trim().toLowerCase() === 'true';
+      return false;
+    }, z.boolean())
+    .default(false),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -43,6 +43,14 @@ export const forgotPasswordSchema = z.object({
   email: z.email(),
 });
 
+export const verifyResetCodeSchema = z.object({
+  email: z.email(),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Code must be 6 digits'),
+});
+
 export const resetPasswordSchema = z.object({
   email: z.email(),
   code: z
@@ -101,6 +109,7 @@ export class LoginDto extends createZodDto(loginSchema) {}
 export class GoogleLoginDto extends createZodDto(googleLoginSchema) {}
 export class RefreshTokenDto extends createZodDto(refreshTokenSchema) {}
 export class ForgotPasswordDto extends createZodDto(forgotPasswordSchema) {}
+export class VerifyResetCodeDto extends createZodDto(verifyResetCodeSchema) {}
 export class ResetPasswordDto extends createZodDto(resetPasswordSchema) {}
 export class ChangePasswordDto extends createZodDto(changePasswordSchema) {}
 export class UpdateMeDto extends createZodDto(updateMeSchema) {}
@@ -110,6 +119,7 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type VerifyResetCodeInput = z.infer<typeof verifyResetCodeSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;

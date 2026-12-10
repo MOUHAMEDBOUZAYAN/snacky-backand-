@@ -26,6 +26,7 @@ import {
   ResetPasswordInput,
   UpdateMeInput,
   UserResponse,
+  VerifyResetCodeInput,
 } from './dto/auth.schemas';
 import type {
   AuthUser,
@@ -435,11 +436,10 @@ export class AuthService {
     return { success: true };
   }
 
-  async resetPassword(dto: ResetPasswordInput): Promise<{ success: true }> {
-    const email = dto.email.trim();
+  private async validateResetCode(emailInput: string, codeInput: string) {
+    const email = emailInput.trim();
     const user = await this.prisma.user.findFirst({
       where: { email: { equals: email, mode: 'insensitive' } },
-      select: { id: true },
     });
 
     if (!user) {
@@ -471,7 +471,7 @@ export class AuthService {
       );
     }
 
-    const matches = await bcrypt.compare(dto.code.trim(), reset.codeHash);
+    const matches = await bcrypt.compare(codeInput.trim(), reset.codeHash);
     if (!matches) {
       await this.prisma.passwordReset.update({
         where: { id: reset.id },
@@ -480,20 +480,34 @@ export class AuthService {
       throw new BadRequestException('Code incorrect');
     }
 
+    return { user, reset, now };
+  }
+
+  async verifyResetCode(dto: VerifyResetCodeInput): Promise<{ valid: true }> {
+    await this.validateResetCode(dto.email, dto.code);
+    return { valid: true };
+  }
+
+  async resetPassword(dto: ResetPasswordInput): Promise<AuthResponse> {
+    const { user, reset, now } = await this.validateResetCode(
+      dto.email,
+      dto.code,
+    );
+
     const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
 
-    await this.prisma.$transaction([
+    const [updatedUser] = await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: user.id },
         data: { passwordHash },
       }),
       this.prisma.passwordReset.update({
         where: { id: reset.id },
-        data: { attempts: nextAttempts, usedAt: now },
+        data: { usedAt: now },
       }),
     ]);
 
-    return { success: true };
+    return this.buildAuthResponse(updatedUser);
   }
 
   async changePassword(
