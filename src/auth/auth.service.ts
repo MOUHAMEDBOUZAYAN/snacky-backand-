@@ -1,13 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
-import { User, UserRole } from '@prisma/client';
+import { OrderStatus, User, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomInt } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
@@ -18,6 +19,7 @@ import {
   AuthResponse,
   AuthTokens,
   ChangePasswordInput,
+  DeleteMeInput,
   ForgotPasswordInput,
   GoogleLoginInput,
   LoginInput,
@@ -60,6 +62,7 @@ export class AuthService {
       | 'fullName'
       | 'role'
       | 'isBlocked'
+      | 'googleId'
       | 'commissionPercent'
       | 'createdAt'
       | 'updatedAt'
@@ -72,6 +75,7 @@ export class AuthService {
       fullName: user.fullName,
       role: user.role,
       isBlocked: user.isBlocked,
+      googleId: user.googleId,
       commissionPercent:
         user.role === UserRole.LIVREUR
           ? (user.commissionPercent?.toNumber() ?? null)
@@ -533,6 +537,92 @@ export class AuthService {
       where: { id: user.id },
       data: { passwordHash },
     });
+
+    return { success: true };
+  }
+
+  /**
+   * Self-service account deletion (App Store 5.1.1(v) / Play).
+   * ADMIN cannot delete. LIVREUR blocked by active deliveries or unpaid commissions.
+   * Email/password accounts must confirm with the current password; Google-only skip it.
+   */
+  async deleteMe(actor: AuthUser, dto: DeleteMeInput): Promise<{ success: true }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: actor.id },
+      select: {
+        id: true,
+        role: true,
+        passwordHash: true,
+        googleId: true,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User no longer exists');
+    }
+
+    if (user.role === UserRole.ADMIN) {
+      throw new ForbiddenException(
+        'Impossible de supprimer un compte administrateur',
+      );
+    }
+
+    if (user.role === UserRole.LIVREUR) {
+      const [activeDeliveries, unpaidCommission] = await Promise.all([
+        this.prisma.order.count({
+          where: {
+            assignedDriverId: user.id,
+            status: {
+              in: [
+                OrderStatus.PENDING,
+                OrderStatus.PREPARING,
+                OrderStatus.READY,
+                OrderStatus.OUT_FOR_DELIVERY,
+              ],
+            },
+          },
+        }),
+        this.prisma.order.findFirst({
+          where: {
+            assignedDriverId: user.id,
+            status: OrderStatus.COMPLETED,
+            driverPaidOut: false,
+            driverCommissionAmount: { gt: 0 },
+          },
+          select: { id: true },
+        }),
+      ]);
+
+      if (activeDeliveries > 0) {
+        throw new ConflictException('Vous avez des livraisons en cours');
+      }
+
+      if (unpaidCommission) {
+        throw new ConflictException(
+          "Réglez d'abord vos commissions impayées",
+        );
+      }
+    }
+
+    const isGoogleOnly = Boolean(user.googleId);
+    const password = dto.password?.trim() ?? '';
+
+    if (!isGoogleOnly) {
+      if (!password) {
+        throw new UnauthorizedException('Mot de passe incorrect');
+      }
+      const valid = await bcrypt.compare(password, user.passwordHash);
+      if (!valid) {
+        throw new UnauthorizedException('Mot de passe incorrect');
+      }
+    } else if (password) {
+      const valid = await bcrypt.compare(password, user.passwordHash);
+      if (!valid) {
+        throw new UnauthorizedException('Mot de passe incorrect');
+      }
+    }
+
+    await this.prisma.user.delete({ where: { id: user.id } });
 
     return { success: true };
   }

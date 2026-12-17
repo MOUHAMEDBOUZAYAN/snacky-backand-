@@ -74,6 +74,14 @@ export const updateMeSchema = z
     message: 'At least one field is required',
   });
 
+/** Self-service account deletion. Password is required only when the user has a real password. */
+export const deleteMeSchema = z.preprocess(
+  (value) => (value == null ? {} : value),
+  z.object({
+    password: z.string().min(1).max(72).optional(),
+  }),
+);
+
 export const userResponseSchema = z.object({
   id: z.string().uuid(),
   phone: z.string().nullable(),
@@ -81,6 +89,8 @@ export const userResponseSchema = z.object({
   fullName: z.string(),
   role: userRoleSchema,
   isBlocked: z.boolean(),
+  /** Present when the account was created or linked via Google Sign-In. */
+  googleId: z.string().nullable().optional(),
   /** Present for LIVREUR — used to estimate delivery earnings (total × percent / 100). */
   commissionPercent: z.number().nullable().optional(),
   createdAt: z.string().datetime(),
@@ -113,6 +123,7 @@ export class VerifyResetCodeDto extends createZodDto(verifyResetCodeSchema) {}
 export class ResetPasswordDto extends createZodDto(resetPasswordSchema) {}
 export class ChangePasswordDto extends createZodDto(changePasswordSchema) {}
 export class UpdateMeDto extends createZodDto(updateMeSchema) {}
+export class DeleteMeDto extends createZodDto(deleteMeSchema) {}
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -123,6 +134,7 @@ export type VerifyResetCodeInput = z.infer<typeof verifyResetCodeSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
+export type DeleteMeInput = z.infer<typeof deleteMeSchema>;
 export type UserResponse = z.infer<typeof userResponseSchema>;
 export type AuthTokens = z.infer<typeof authTokensSchema>;
 export type AuthResponse = z.infer<typeof authResponseSchema>;

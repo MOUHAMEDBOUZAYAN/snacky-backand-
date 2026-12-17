@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -10,6 +18,7 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import {
   ChangePasswordDto,
+  DeleteMeDto,
   ForgotPasswordDto,
   GoogleLoginDto,
   LoginDto,
@@ -112,6 +121,19 @@ export class AuthController {
   @ApiOkResponse({ description: 'Updated user profile' })
   updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateMeDto) {
     return this.authService.updateMe(user, dto);
+  }
+
+  @Delete('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Delete the current authenticated user account',
+    description:
+      'Self-service account deletion. Email/password users must send { password }. Google-only users may omit it. ADMIN is forbidden. LIVREUR is blocked while deliveries are active or commissions unpaid. Orders are kept and anonymized (userId SetNull); related tokens, resets, payouts and customer ratings cascade.',
+  })
+  @ApiOkResponse({ description: 'Account deleted' })
+  deleteMe(@CurrentUser() user: AuthUser, @Body() dto: DeleteMeDto) {
+    return this.authService.deleteMe(user, dto);
   }
 
   @Post('forgot-password')

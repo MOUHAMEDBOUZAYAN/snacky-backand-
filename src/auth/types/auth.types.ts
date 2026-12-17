@@ -7,6 +7,7 @@ export type AuthUser = {
   fullName: string;
   role: UserRole;
   isBlocked: boolean;
+  googleId: string | null;
   commissionPercent: Prisma.Decimal | null;
   createdAt: Date;
   updatedAt: Date;
