@@ -17,6 +17,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import {
+  AppleLoginDto,
   ChangePasswordDto,
   DeleteMeDto,
   ForgotPasswordDto,
@@ -88,6 +89,18 @@ export class AuthController {
     }
   }
 
+  @Post('apple')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Sign in with Apple identity token',
+    description:
+      'Verifies the Apple identity token, finds (by appleId, then email) or creates a CUSTOMER, and returns the same shape as email login.',
+  })
+  @ApiOkResponse({ description: 'User and nested tokens' })
+  apple(@Body() dto: AppleLoginDto) {
+    return this.authService.appleLogin(dto);
+  }
+
   @Post('refresh')
   @ApiOperation({
     summary: 'Issue new tokens from a refresh token',
@@ -129,7 +142,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Delete the current authenticated user account',
     description:
-      'Self-service account deletion. Email/password users must send { password }. Google-only users may omit it. ADMIN is forbidden. LIVREUR is blocked while deliveries are active or commissions unpaid. Orders are kept and anonymized (userId SetNull); related tokens, resets, payouts and customer ratings cascade.',
+      'Self-service account deletion. Email/password users must send { password }. Google and Apple accounts may omit it. ADMIN is forbidden. LIVREUR is blocked while deliveries are active or commissions unpaid. Orders are kept and anonymized (userId SetNull); related tokens, resets, payouts and customer ratings cascade.',
   })
   @ApiOkResponse({ description: 'Account deleted' })
   deleteMe(@CurrentUser() user: AuthUser, @Body() dto: DeleteMeDto) {

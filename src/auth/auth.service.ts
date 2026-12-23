@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import { OrderStatus, User, UserRole } from '@prisma/client';
+import appleSignin from 'apple-signin-auth';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomInt } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
@@ -16,6 +17,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { Env } from '../config/env.validation';
 import {
+  AppleLoginInput,
   AuthResponse,
   AuthTokens,
   ChangePasswordInput,
@@ -37,6 +39,8 @@ import type {
 } from './types/auth.types';
 
 const BCRYPT_ROUNDS = 12;
+/** Audience of native iOS identity tokens = the app bundle identifier. */
+const APPLE_AUDIENCE = 'com.snackyfood.app';
 const RESET_CODE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const RESET_THROTTLE_MS = 60 * 1000; // 60 seconds between codes
 const RESET_MAX_PER_HOUR = 5;
@@ -63,6 +67,7 @@ export class AuthService {
       | 'role'
       | 'isBlocked'
       | 'googleId'
+      | 'appleId'
       | 'commissionPercent'
       | 'createdAt'
       | 'updatedAt'
@@ -76,6 +81,7 @@ export class AuthService {
       role: user.role,
       isBlocked: user.isBlocked,
       googleId: user.googleId,
+      appleId: user.appleId,
       commissionPercent:
         user.role === UserRole.LIVREUR
           ? (user.commissionPercent?.toNumber() ?? null)
@@ -314,6 +320,75 @@ export class AuthService {
     }
   }
 
+  async appleLogin(dto: AppleLoginInput): Promise<AuthResponse> {
+    let claims: Awaited<ReturnType<typeof appleSignin.verifyIdToken>>;
+    try {
+      // Checks the RS256 signature against Apple's JWKS, plus iss, aud and exp.
+      claims = await appleSignin.verifyIdToken(dto.identityToken, {
+        audience: APPLE_AUDIENCE,
+      });
+    } catch (err) {
+      console.error(
+        '[apple-auth] verify FAILED',
+        err instanceof Error ? err.message : String(err),
+      );
+      throw new UnauthorizedException(
+        'Invalid or expired Apple identity token',
+      );
+    }
+
+    const appleId = claims.sub;
+    if (!appleId) {
+      throw new UnauthorizedException('Invalid Apple identity token claims');
+    }
+
+    const linked = await this.prisma.user.findUnique({ where: { appleId } });
+    if (linked) {
+      return this.buildAuthResponse(linked);
+    }
+
+    // Apple sends booleans as either true or "true". Never link on an unverified email.
+    const emailVerified = String(claims.email_verified) === 'true';
+    const email = emailVerified
+      ? claims.email?.toLowerCase().trim()
+      : undefined;
+
+    // `User.email` is required, so a first sign-in without one cannot create an account.
+    if (!email) {
+      throw new UnauthorizedException(
+        "Apple n'a pas partagé votre e-mail. Retirez Snacky dans Réglages > Identifiant Apple > Se connecter avec Apple, puis réessayez.",
+      );
+    }
+
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      const user = existing.appleId
+        ? existing
+        : await this.prisma.user.update({
+            where: { id: existing.id },
+            data: { appleId },
+          });
+      return this.buildAuthResponse(user);
+    }
+
+    const passwordHash = await bcrypt.hash(
+      randomBytes(32).toString('hex'),
+      BCRYPT_ROUNDS,
+    );
+    const user = await this.prisma.user.create({
+      data: {
+        email,
+        fullName: dto.fullName || email.split('@')[0] || 'Apple User',
+        appleId,
+        phone: null,
+        passwordHash,
+        role: UserRole.CUSTOMER,
+      },
+    });
+
+    return this.buildAuthResponse(user);
+  }
+
   async refresh(refreshToken: string): Promise<RefreshResponse> {
     let payload: JwtRefreshPayload;
 
@@ -544,9 +619,12 @@ export class AuthService {
   /**
    * Self-service account deletion (App Store 5.1.1(v) / Play).
    * ADMIN cannot delete. LIVREUR blocked by active deliveries or unpaid commissions.
-   * Email/password accounts must confirm with the current password; Google-only skip it.
+   * Email/password accounts must confirm with the current password; Google/Apple skip it.
    */
-  async deleteMe(actor: AuthUser, dto: DeleteMeInput): Promise<{ success: true }> {
+  async deleteMe(
+    actor: AuthUser,
+    dto: DeleteMeInput,
+  ): Promise<{ success: true }> {
     const user = await this.prisma.user.findUnique({
       where: { id: actor.id },
       select: {
@@ -554,6 +632,7 @@ export class AuthService {
         role: true,
         passwordHash: true,
         googleId: true,
+        appleId: true,
       },
     });
 
@@ -598,16 +677,14 @@ export class AuthService {
       }
 
       if (unpaidCommission) {
-        throw new ConflictException(
-          "Réglez d'abord vos commissions impayées",
-        );
+        throw new ConflictException("Réglez d'abord vos commissions impayées");
       }
     }
 
-    const isGoogleOnly = Boolean(user.googleId);
+    const isSocialAccount = Boolean(user.googleId || user.appleId);
     const password = dto.password?.trim() ?? '';
 
-    if (!isGoogleOnly) {
+    if (!isSocialAccount) {
       if (!password) {
         throw new UnauthorizedException('Mot de passe incorrect');
       }

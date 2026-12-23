@@ -103,6 +103,7 @@ export {
   registerSchema,
   loginSchema,
   googleLoginSchema,
+  appleLoginSchema,
   refreshTokenSchema,
   forgotPasswordSchema,
   verifyResetCodeSchema,

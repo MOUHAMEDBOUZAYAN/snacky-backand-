@@ -35,6 +35,12 @@ export const googleLoginSchema = z.object({
   idToken: z.string().min(1, 'idToken is required'),
 });
 
+export const appleLoginSchema = z.object({
+  identityToken: z.string().min(1, 'identityToken is required'),
+  /** Only sent by iOS on the first authorization. */
+  fullName: z.string().trim().max(120).optional(),
+});
+
 export const refreshTokenSchema = z.object({
   refreshToken: z.string().min(1),
 });
@@ -91,6 +97,8 @@ export const userResponseSchema = z.object({
   isBlocked: z.boolean(),
   /** Present when the account was created or linked via Google Sign-In. */
   googleId: z.string().nullable().optional(),
+  /** Present when the account was created or linked via Sign in with Apple. */
+  appleId: z.string().nullable().optional(),
   /** Present for LIVREUR — used to estimate delivery earnings (total × percent / 100). */
   commissionPercent: z.number().nullable().optional(),
   createdAt: z.string().datetime(),
@@ -117,6 +125,7 @@ export const refreshResponseSchema = z.object({
 export class RegisterDto extends createZodDto(registerSchema) {}
 export class LoginDto extends createZodDto(loginSchema) {}
 export class GoogleLoginDto extends createZodDto(googleLoginSchema) {}
+export class AppleLoginDto extends createZodDto(appleLoginSchema) {}
 export class RefreshTokenDto extends createZodDto(refreshTokenSchema) {}
 export class ForgotPasswordDto extends createZodDto(forgotPasswordSchema) {}
 export class VerifyResetCodeDto extends createZodDto(verifyResetCodeSchema) {}
@@ -128,6 +137,7 @@ export class DeleteMeDto extends createZodDto(deleteMeSchema) {}
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
+export type AppleLoginInput = z.infer<typeof appleLoginSchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type VerifyResetCodeInput = z.infer<typeof verifyResetCodeSchema>;

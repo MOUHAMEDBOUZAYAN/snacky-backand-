@@ -34,6 +34,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         role: true,
         isBlocked: true,
         googleId: true,
+        appleId: true,
         commissionPercent: true,
         createdAt: true,
         updatedAt: true,

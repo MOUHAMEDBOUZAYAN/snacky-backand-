@@ -8,6 +8,7 @@ export type AuthUser = {
   role: UserRole;
   isBlocked: boolean;
   googleId: string | null;
+  appleId: string | null;
   commissionPercent: Prisma.Decimal | null;
   createdAt: Date;
   updatedAt: Date;

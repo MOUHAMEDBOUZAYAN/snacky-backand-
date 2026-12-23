@@ -45,6 +45,8 @@ model User {
   email              String        @unique
   /** Google subject (`sub`) when signed in with Google. */
   googleId           String?       @unique @map("google_id")
+  /** Apple subject (`sub`) when signed in with Apple. */
+  appleId            String?       @unique @map("apple_id")
   passwordHash       String        @map("password_hash")
   fullName           String        @map("full_name")
   role               UserRole      @default(CUSTOMER)
